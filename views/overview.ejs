@@ -72,7 +72,13 @@
             return;
           }
 
-          tbody.innerHTML = projections.map(data => {
+          // Calculate totals
+          const totals = {
+            gas: { prevKwh: 0, projKwh: 0, cost: 0, count: 0 },
+            electricity: { prevKwh: 0, projKwh: 0, cost: 0, count: 0 }
+          };
+
+          const rows = projections.map(data => {
             if (!data.success) {
               return `
                 <tr>
@@ -85,6 +91,17 @@
             const isGas = data.meter_type === 'gas';
             const hasConversion = isGas && data.consumptionKwh;
             const unit = data.unit;
+
+            // Add to totals
+            const type = data.meter_type;
+            const projKwh = hasConversion ? parseFloat(data.projectedYearlyKwh) : parseFloat(data.projectedYearlyConsumption);
+            const prevKwh = data.previous_year_consumption ? (hasConversion ? parseFloat(data.previous_year_consumption) : parseFloat(data.previous_year_consumption)) : 0;
+            const cost = data.projectedYearlyTotal ? parseFloat(data.projectedYearlyTotal) : (data.projectedYearlyCost ? parseFloat(data.projectedYearlyCost) : 0);
+
+            totals[type].projKwh += projKwh;
+            totals[type].prevKwh += prevKwh;
+            totals[type].cost += cost;
+            totals[type].count += 1;
 
             // Format current year value
             const currentYearValue = hasConversion
@@ -126,7 +143,63 @@
                 <td><strong>${costValue}</strong></td>
               </tr>
             `;
-          }).join('');
+          });
+
+          // Add summary rows
+          let summaryRows = '';
+
+          if (totals.gas.count > 0) {
+            const gasChange = totals.gas.projKwh - totals.gas.prevKwh;
+            const gasChangePercent = totals.gas.prevKwh > 0 ? ((gasChange / totals.gas.prevKwh) * 100).toFixed(1) : '-';
+            const gasChangeColor = gasChange > 0 ? 'color: #856404;' : 'color: #0c5460;';
+            summaryRows += `
+              <tr style="background: #f8f9fa; font-weight: bold; border-top: 2px solid #dee2e6;">
+                <td colspan="2">Gas Total (${totals.gas.count} meters)</td>
+                <td>${totals.gas.prevKwh > 0 ? totals.gas.prevKwh.toFixed(2) + ' kWh' : '-'}</td>
+                <td>${totals.gas.projKwh.toFixed(2)} kWh</td>
+                <td style="${gasChangeColor}">${gasChange > 0 ? '+' : ''}${gasChange.toFixed(2)} kWh</td>
+                <td style="${gasChangeColor}">${gasChangePercent !== '-' ? (gasChangePercent > 0 ? '+' : '') + gasChangePercent + '%' : '-'}</td>
+                <td><strong>€${totals.gas.cost.toFixed(2)}</strong></td>
+              </tr>
+            `;
+          }
+
+          if (totals.electricity.count > 0) {
+            const elecChange = totals.electricity.projKwh - totals.electricity.prevKwh;
+            const elecChangePercent = totals.electricity.prevKwh > 0 ? ((elecChange / totals.electricity.prevKwh) * 100).toFixed(1) : '-';
+            const elecChangeColor = elecChange > 0 ? 'color: #856404;' : 'color: #0c5460;';
+            summaryRows += `
+              <tr style="background: #f8f9fa; font-weight: bold; border-top: 2px solid #dee2e6;">
+                <td colspan="2">Electricity Total (${totals.electricity.count} meters)</td>
+                <td>${totals.electricity.prevKwh > 0 ? totals.electricity.prevKwh.toFixed(2) + ' kWh' : '-'}</td>
+                <td>${totals.electricity.projKwh.toFixed(2)} kWh</td>
+                <td style="${elecChangeColor}">${elecChange > 0 ? '+' : ''}${elecChange.toFixed(2)} kWh</td>
+                <td style="${elecChangeColor}">${elecChangePercent !== '-' ? (elecChangePercent > 0 ? '+' : '') + elecChangePercent + '%' : '-'}</td>
+                <td><strong>€${totals.electricity.cost.toFixed(2)}</strong></td>
+              </tr>
+            `;
+          }
+
+          // Overall total
+          const overallPrevKwh = totals.gas.prevKwh + totals.electricity.prevKwh;
+          const overallProjKwh = totals.gas.projKwh + totals.electricity.projKwh;
+          const overallCost = totals.gas.cost + totals.electricity.cost;
+          const overallChange = overallProjKwh - overallPrevKwh;
+          const overallChangePercent = overallPrevKwh > 0 ? ((overallChange / overallPrevKwh) * 100).toFixed(1) : '-';
+          const overallChangeColor = overallChange > 0 ? 'color: #856404;' : 'color: #0c5460;';
+
+          summaryRows += `
+            <tr style="background: #667eea; color: white; font-weight: bold; border-top: 3px solid #333;">
+              <td colspan="2">OVERALL TOTAL</td>
+              <td>${overallPrevKwh > 0 ? overallPrevKwh.toFixed(2) + ' kWh' : '-'}</td>
+              <td>${overallProjKwh.toFixed(2)} kWh</td>
+              <td style="color: white;">${overallChange > 0 ? '+' : ''}${overallChange.toFixed(2)} kWh</td>
+              <td style="color: white;">${overallChangePercent !== '-' ? (overallChangePercent > 0 ? '+' : '') + overallChangePercent + '%' : '-'}</td>
+              <td><strong>€${overallCost.toFixed(2)}</strong></td>
+            </tr>
+          `;
+
+          tbody.innerHTML = rows.join('') + summaryRows;
         })
         .catch(err => {
           console.error('Error loading overview:', err);
