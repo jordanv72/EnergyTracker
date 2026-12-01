@@ -33,7 +33,7 @@ initSQL().then(SQL => {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       meter_type TEXT NOT NULL,
       meter_name TEXT NOT NULL,
-      meter_number TEXT,
+      meter_number TEXT UNIQUE,
       unit TEXT NOT NULL,
       brennwert REAL DEFAULT NULL,
       zustandszahl REAL DEFAULT NULL,

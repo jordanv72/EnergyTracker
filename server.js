@@ -200,7 +200,12 @@ app.post('/api/meters', requireAuth, (req, res) => {
     ]);
     res.json({ success: true });
   } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
+    // Check for unique constraint violation
+    if (error.message && error.message.includes('UNIQUE constraint failed')) {
+      res.status(400).json({ success: false, error: 'A meter with this meter number already exists' });
+    } else {
+      res.status(400).json({ success: false, error: error.message });
+    }
   }
 });
 
@@ -233,7 +238,12 @@ app.put('/api/meters/:id', requireAuth, (req, res) => {
 
     res.json({ success: true });
   } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
+    // Check for unique constraint violation
+    if (error.message && error.message.includes('UNIQUE constraint failed')) {
+      res.status(400).json({ success: false, error: 'A meter with this meter number already exists' });
+    } else {
+      res.status(400).json({ success: false, error: error.message });
+    }
   }
 });
 
