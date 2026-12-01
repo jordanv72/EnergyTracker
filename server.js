@@ -137,13 +137,14 @@ app.get('/logout', (req, res) => {
 });
 
 app.get('/dashboard', requireAuth, (req, res) => {
-  // Get all meters with latest reading (shared across all users)
+  // Get only active meters (not replaced by another meter)
   const meters = dbAll(`
     SELECT m.*,
            (SELECT reading_value FROM meter_readings WHERE meter_id = m.id ORDER BY reading_date DESC LIMIT 1) as last_reading,
            (SELECT reading_date FROM meter_readings WHERE meter_id = m.id ORDER BY reading_date DESC LIMIT 1) as last_reading_date,
            (SELECT COUNT(*) FROM meter_readings WHERE meter_id = m.id) as reading_count
     FROM meters m
+    WHERE m.id NOT IN (SELECT replaces_meter_id FROM meters WHERE replaces_meter_id IS NOT NULL)
     ORDER BY m.created_at DESC
   `);
 
