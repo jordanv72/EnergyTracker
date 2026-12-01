@@ -175,13 +175,6 @@ app.get('/dashboard', requireAuth, (req, res) => {
     archivedMeters,
     readings
   });
-
-  res.render('dashboard', {
-    username: req.session.username,
-    isAdmin: req.session.isAdmin,
-    meters,
-    readings
-  });
 });
 
 app.get('/overview', requireAuth, (req, res) => {
