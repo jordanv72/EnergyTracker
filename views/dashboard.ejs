@@ -72,6 +72,52 @@
         </div>
       </div>
 
+      <!-- Archived/Replaced Meters -->
+      <% if (archivedMeters && archivedMeters.length > 0) { %>
+        <div class="section">
+          <div class="section-header">
+            <h2>Archived Meters (<%= archivedMeters.length %>)</h2>
+            <button class="btn btn-secondary" id="toggle-archived-btn">Show Archived</button>
+          </div>
+          <div class="meters-grid" id="archived-meters" style="display: none;">
+            <% archivedMeters.forEach(meter => { %>
+              <div class="meter-card" style="opacity: 0.7; border-color: #999;">
+                <div class="meter-header">
+                  <span class="badge badge-<%= meter.meter_type %>"><%= meter.meter_type %></span>
+                  <div class="meter-actions">
+                    <button class="btn-icon edit-meter-btn" data-id="<%= meter.id %>" title="Edit meter">✏️</button>
+                    <button class="btn-icon delete-meter-btn" data-id="<%= meter.id %>" title="Delete meter">🗑️</button>
+                  </div>
+                </div>
+                <h3><%= meter.meter_name %> <small style="color: #999;">(Archived)</small></h3>
+                <% if (meter.meter_number) { %>
+                  <div class="meter-number"><%= meter.meter_number %></div>
+                <% } %>
+                <div class="meter-stats">
+                  <div class="stat-item">
+                    <span class="stat-label">Last Reading:</span>
+                    <span class="stat-value">
+                      <%= meter.last_reading ? meter.last_reading.toFixed(3) + ' ' + meter.unit : 'No readings' %>
+                    </span>
+                  </div>
+                  <% if (meter.last_reading_date) { %>
+                    <div class="stat-item">
+                      <span class="stat-label">Last Updated:</span>
+                      <span class="stat-value"><%= new Date(meter.last_reading_date).toLocaleDateString() %></span>
+                    </div>
+                  <% } %>
+                  <div class="stat-item">
+                    <span class="stat-label">Total Readings:</span>
+                    <span class="stat-value"><%= meter.reading_count %></span>
+                  </div>
+                </div>
+                <button class="btn btn-primary btn-small view-projection-btn" data-meter-id="<%= meter.id %>">View Projection</button>
+              </div>
+            <% }); %>
+          </div>
+        </div>
+      <% } %>
+
       <!-- Add Meter Modal -->
       <div id="add-meter-modal" class="modal">
         <div class="modal-content">
@@ -613,6 +659,21 @@
           });
       }
     });
+
+    // Toggle archived meters
+    const toggleArchivedBtn = document.getElementById('toggle-archived-btn');
+    if (toggleArchivedBtn) {
+      toggleArchivedBtn.addEventListener('click', function() {
+        const archivedSection = document.getElementById('archived-meters');
+        if (archivedSection.style.display === 'none') {
+          archivedSection.style.display = 'grid';
+          this.textContent = 'Hide Archived';
+        } else {
+          archivedSection.style.display = 'none';
+          this.textContent = 'Show Archived';
+        }
+      });
+    }
 
     // Filter readings
     document.querySelectorAll('.filter-btn').forEach(btn => {

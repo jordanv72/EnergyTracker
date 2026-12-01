@@ -148,6 +148,17 @@ app.get('/dashboard', requireAuth, (req, res) => {
     ORDER BY m.created_at DESC
   `);
 
+  // Get replaced/archived meters
+  const archivedMeters = dbAll(`
+    SELECT m.*,
+           (SELECT reading_value FROM meter_readings WHERE meter_id = m.id ORDER BY reading_date DESC LIMIT 1) as last_reading,
+           (SELECT reading_date FROM meter_readings WHERE meter_id = m.id ORDER BY reading_date DESC LIMIT 1) as last_reading_date,
+           (SELECT COUNT(*) FROM meter_readings WHERE meter_id = m.id) as reading_count
+    FROM meters m
+    WHERE m.id IN (SELECT replaces_meter_id FROM meters WHERE replaces_meter_id IS NOT NULL)
+    ORDER BY m.created_at DESC
+  `);
+
   // Get all readings with meter info (shared across all users)
   const readings = dbAll(`
     SELECT r.*, m.meter_name, m.meter_type, m.unit
@@ -156,6 +167,14 @@ app.get('/dashboard', requireAuth, (req, res) => {
     ORDER BY r.reading_date DESC
     LIMIT 50
   `);
+
+  res.render('dashboard', {
+    username: req.session.username,
+    isAdmin: req.session.isAdmin,
+    meters,
+    archivedMeters,
+    readings
+  });
 
   res.render('dashboard', {
     username: req.session.username,
