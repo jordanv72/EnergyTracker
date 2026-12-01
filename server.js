@@ -171,14 +171,6 @@ app.get('/overview', requireAuth, (req, res) => {
   });
 });
 
-  res.render('dashboard', {
-    username: req.session.username,
-    isAdmin: req.session.isAdmin || false,
-    meters,
-    readings
-  });
-});
-
 // Meter management routes
 app.get('/api/meters', requireAuth, (req, res) => {
   const meters = dbAll('SELECT * FROM meters ORDER BY created_at DESC');
