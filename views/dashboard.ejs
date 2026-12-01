@@ -14,6 +14,7 @@
         <div class="user-info">
           <span>Welcome, <%= username %>!</span>
           <a href="/overview" class="btn btn-secondary">Yearly Overview</a>
+          <a href="/settings" class="btn btn-secondary">Settings</a>
           <% if (isAdmin) { %>
             <a href="/admin" class="btn btn-secondary">Admin Panel</a>
           <% } %>
@@ -144,30 +145,6 @@
             <div class="form-group">
               <label for="meter_number">Meter Number (optional)</label>
               <input type="text" id="meter_number" name="meter_number" placeholder="e.g., 123456789">
-            </div>
-
-            <div class="form-group" id="brennwert-group" style="display: none;">
-              <label for="brennwert">Brennwert (Calorific Value)</label>
-              <input type="number" id="brennwert" name="brennwert" step="0.001" placeholder="e.g., 11.398">
-              <small style="color: #666; font-size: 12px;">kWh/m³ - found on your gas invoice</small>
-            </div>
-
-            <div class="form-group" id="zustandszahl-group" style="display: none;">
-              <label for="zustandszahl">Zustandszahl (State Number)</label>
-              <input type="number" id="zustandszahl" name="zustandszahl" step="0.001" placeholder="e.g., 0.903">
-              <small style="color: #666; font-size: 12px;">Found on your gas invoice</small>
-            </div>
-
-            <div class="form-group">
-              <label for="price_per_unit">Price per Unit (€) (optional)</label>
-              <input type="number" id="price_per_unit" name="price_per_unit" step="0.0001" placeholder="e.g., 0.35">
-              <small style="color: #666; font-size: 12px;" id="price-hint">Cost per kWh</small>
-            </div>
-
-            <div class="form-group">
-              <label for="base_price_per_year">Base Price per Year (€) (optional)</label>
-              <input type="number" id="base_price_per_year" name="base_price_per_year" step="0.01" placeholder="e.g., 120.00">
-              <small style="color: #666; font-size: 12px;">Yearly fixed cost (e.g., Grundgebühr)</small>
             </div>
 
             <div class="form-group">
@@ -319,8 +296,6 @@
       document.getElementById('meter-modal-title').textContent = 'Add New Meter';
       document.getElementById('meter-submit-btn').textContent = 'Add Meter';
       document.getElementById('meter-type-group').style.display = 'block';
-      document.getElementById('brennwert-group').style.display = 'none';
-      document.getElementById('zustandszahl-group').style.display = 'none';
       addMeterModal.style.display = 'flex';
     });
 
@@ -354,27 +329,6 @@
       // Add meter_type only for new meters
       if (!meterId) {
         formData.meter_type = meterType;
-      }
-
-      // Add brennwert and zustandszahl for gas meters
-      if (meterType === 'gas') {
-        const brennwert = document.getElementById('brennwert').value;
-        const zustandszahl = document.getElementById('zustandszahl').value;
-
-        if (brennwert) formData.brennwert = parseFloat(brennwert);
-        if (zustandszahl) formData.zustandszahl = parseFloat(zustandszahl);
-      }
-
-      // Add price per unit if provided
-      const pricePerUnit = document.getElementById('price_per_unit').value;
-      if (pricePerUnit) {
-        formData.price_per_unit = parseFloat(pricePerUnit);
-      }
-
-      // Add base price per year if provided
-      const basePricePerYear = document.getElementById('base_price_per_year').value;
-      if (basePricePerYear) {
-        formData.base_price_per_year = parseFloat(basePricePerYear);
       }
 
       // Add previous year value if provided
@@ -444,23 +398,6 @@
       });
     }
 
-    // Show/hide brennwert and zustandszahl fields based on meter type
-    document.getElementById('meter_type').addEventListener('change', function() {
-      const brennwertGroup = document.getElementById('brennwert-group');
-      const zustandszahlGroup = document.getElementById('zustandszahl-group');
-      const priceHint = document.getElementById('price-hint');
-
-      if (this.value === 'gas') {
-        brennwertGroup.style.display = 'block';
-        zustandszahlGroup.style.display = 'block';
-        priceHint.textContent = 'Cost per kWh (from your invoice)';
-      } else {
-        brennwertGroup.style.display = 'none';
-        zustandszahlGroup.style.display = 'none';
-        priceHint.textContent = 'Cost per kWh';
-      }
-    });
-
     // Delete meter
     document.addEventListener('click', function(e) {
       if (e.target.classList.contains('delete-meter-btn')) {
@@ -497,22 +434,6 @@
               document.getElementById('meter_type').value = meter.meter_type;
               document.getElementById('meter_name').value = meter.meter_name;
               document.getElementById('meter_number').value = meter.meter_number || '';
-
-              // Show/hide gas fields
-              const isGas = meter.meter_type === 'gas';
-              document.getElementById('brennwert-group').style.display = isGas ? 'block' : 'none';
-              document.getElementById('zustandszahl-group').style.display = isGas ? 'block' : 'none';
-
-              if (isGas) {
-                document.getElementById('brennwert').value = meter.brennwert || '';
-                document.getElementById('zustandszahl').value = meter.zustandszahl || '';
-              }
-
-              // Populate price per unit
-              document.getElementById('price_per_unit').value = meter.price_per_unit || '';
-
-              // Populate base price per year
-              document.getElementById('base_price_per_year').value = meter.base_price_per_year || '';
 
               // Populate previous year value
               document.getElementById('previous_year_consumption').value = meter.previous_year_consumption || '';

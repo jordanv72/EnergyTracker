@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Settings - Energy Tracker</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <h1>Energy Tracker</h1>
+      <div class="nav-links">
+        <span>Welcome, <%= username %></span>
+        <a href="/dashboard">Dashboard</a>
+        <a href="/overview">Overview</a>
+        <a href="/settings" class="active">Settings</a>
+        <% if (isAdmin) { %>
+          <a href="/admin">Admin</a>
+        <% } %>
+        <a href="/logout">Logout</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2>Meter Type Settings</h2>
+    <p>Configure global settings for each meter type. These values apply to all meters of the same type.</p>
+
+    <div class="settings-section">
+      <h3>Gas Meters</h3>
+      <form id="gasSettingsForm">
+        <div class="form-group">
+          <label>Brennwert (kWh/m³):</label>
+          <input type="number" step="0.0001" name="brennwert" id="gas_brennwert" value="<%= gasSettings.brennwert || '' %>" placeholder="e.g., 11.04">
+          <small>Heating value from your gas invoice</small>
+        </div>
+
+        <div class="form-group">
+          <label>Zustandszahl:</label>
+          <input type="number" step="0.0001" name="zustandszahl" id="gas_zustandszahl" value="<%= gasSettings.zustandszahl || '' %>" placeholder="e.g., 0.9603">
+          <small>State number from your gas invoice</small>
+        </div>
+
+        <div class="form-group">
+          <label>Price per kWh (€):</label>
+          <input type="number" step="0.0001" name="price_per_unit" id="gas_price_per_unit" value="<%= gasSettings.price_per_unit || '' %>" placeholder="e.g., 0.0789">
+          <small>Price per kilowatt-hour</small>
+        </div>
+
+        <div class="form-group">
+          <label>Base Price per Year (€):</label>
+          <input type="number" step="0.01" name="base_price_per_year" id="gas_base_price_per_year" value="<%= gasSettings.base_price_per_year || '' %>" placeholder="e.g., 180.00">
+          <small>Annual base fee</small>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Gas Settings</button>
+      </form>
+    </div>
+
+    <div class="settings-section">
+      <h3>Electricity Meters</h3>
+      <form id="electricitySettingsForm">
+        <div class="form-group">
+          <label>Price per kWh (€):</label>
+          <input type="number" step="0.0001" name="price_per_unit" id="elec_price_per_unit" value="<%= electricitySettings.price_per_unit || '' %>" placeholder="e.g., 0.3250">
+          <small>Price per kilowatt-hour</small>
+        </div>
+
+        <div class="form-group">
+          <label>Base Price per Year (€):</label>
+          <input type="number" step="0.01" name="base_price_per_year" id="elec_base_price_per_year" value="<%= electricitySettings.base_price_per_year || '' %>" placeholder="e.g., 120.00">
+          <small>Annual base fee</small>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Electricity Settings</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Gas settings form
+    document.getElementById('gasSettingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const data = Object.fromEntries(formData);
+
+      try {
+        const response = await fetch('/api/settings/gas', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+        if (result.success) {
+          alert('Gas settings saved successfully!');
+        } else {
+          alert('Error: ' + result.error);
+        }
+      } catch (error) {
+        alert('Error saving settings: ' + error.message);
+      }
+    });
+
+    // Electricity settings form
+    document.getElementById('electricitySettingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const data = Object.fromEntries(formData);
+
+      try {
+        const response = await fetch('/api/settings/electricity', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+        if (result.success) {
+          alert('Electricity settings saved successfully!');
+        } else {
+          alert('Error: ' + result.error);
+        }
+      } catch (error) {
+        alert('Error saving settings: ' + error.message);
+      }
+    });
+  </script>
+
+  <style>
+    .settings-section {
+      background: white;
+      padding: 20px;
+      margin-bottom: 30px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .settings-section h3 {
+      margin-top: 0;
+      color: #333;
+      border-bottom: 2px solid #4CAF50;
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 5px;
+      color: #555;
+    }
+
+    .form-group input {
+      width: 100%;
+      max-width: 400px;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    .form-group small {
+      display: block;
+      color: #666;
+      margin-top: 5px;
+      font-size: 12px;
+    }
+  </style>
+</body>
+</html>

@@ -184,29 +184,65 @@ app.get('/overview', requireAuth, (req, res) => {
   });
 });
 
+app.get('/settings', requireAuth, (req, res) => {
+  const gasSettings = dbGet('SELECT * FROM meter_type_settings WHERE meter_type = ?', ['gas']) || {};
+  const electricitySettings = dbGet('SELECT * FROM meter_type_settings WHERE meter_type = ?', ['electricity']) || {};
+
+  res.render('settings', {
+    username: req.session.username,
+    isAdmin: req.session.isAdmin,
+    gasSettings,
+    electricitySettings
+  });
+});
+
 // Meter management routes
 app.get('/api/meters', requireAuth, (req, res) => {
   const meters = dbAll('SELECT * FROM meters ORDER BY created_at DESC');
   res.json(meters);
 });
 
+// Settings API routes
+app.put('/api/settings/:meter_type', requireAuth, (req, res) => {
+  const { meter_type } = req.params;
+  const { brennwert, zustandszahl, price_per_unit, base_price_per_year } = req.body;
+
+  if (meter_type !== 'gas' && meter_type !== 'electricity') {
+    return res.status(400).json({ success: false, error: 'Invalid meter type' });
+  }
+
+  try {
+    dbRun(`
+      UPDATE meter_type_settings
+      SET brennwert = ?, zustandszahl = ?, price_per_unit = ?, base_price_per_year = ?
+      WHERE meter_type = ?
+    `, [
+      brennwert || null,
+      zustandszahl || null,
+      price_per_unit || null,
+      base_price_per_year || null,
+      meter_type
+    ]);
+
+    res.json({ success: true });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
 app.post('/api/meters', requireAuth, (req, res) => {
-  const { meter_type, meter_name, meter_number, brennwert, zustandszahl, price_per_unit, base_price_per_year, previous_year_consumption, replaces_meter_id } = req.body;
+  const { meter_type, meter_name, meter_number, previous_year_consumption, replaces_meter_id } = req.body;
   const unit = meter_type === 'electricity' ? 'kWh' : 'm³';
 
   try {
     dbRun(`
-      INSERT INTO meters (meter_type, meter_name, meter_number, unit, brennwert, zustandszahl, price_per_unit, base_price_per_year, previous_year_consumption, replaces_meter_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO meters (meter_type, meter_name, meter_number, unit, previous_year_consumption, replaces_meter_id)
+      VALUES (?, ?, ?, ?, ?, ?)
     `, [
       meter_type,
       meter_name,
       meter_number || '',
       unit,
-      brennwert || null,
-      zustandszahl || null,
-      price_per_unit || null,
-      base_price_per_year || null,
       previous_year_consumption || null,
       replaces_meter_id || null
     ]);
@@ -222,7 +258,7 @@ app.post('/api/meters', requireAuth, (req, res) => {
 });
 
 app.put('/api/meters/:id', requireAuth, (req, res) => {
-  const { meter_name, meter_number, brennwert, zustandszahl, price_per_unit, base_price_per_year, previous_year_consumption, replaces_meter_id } = req.body;
+  const { meter_name, meter_number, previous_year_consumption, replaces_meter_id } = req.body;
 
   try {
     // Verify meter exists
@@ -234,15 +270,11 @@ app.put('/api/meters/:id', requireAuth, (req, res) => {
 
     dbRun(`
       UPDATE meters
-      SET meter_name = ?, meter_number = ?, brennwert = ?, zustandszahl = ?, price_per_unit = ?, base_price_per_year = ?, previous_year_consumption = ?, replaces_meter_id = ?
+      SET meter_name = ?, meter_number = ?, previous_year_consumption = ?, replaces_meter_id = ?
       WHERE id = ?
     `, [
       meter_name,
       meter_number || '',
-      brennwert || null,
-      zustandszahl || null,
-      price_per_unit || null,
-      base_price_per_year || null,
       previous_year_consumption || null,
       replaces_meter_id || null,
       req.params.id
@@ -345,6 +377,9 @@ app.get('/api/projection/:meter_id', requireAuth, (req, res) => {
     return res.status(404).json({ success: false, error: 'Meter not found' });
   }
 
+  // Fetch settings for this meter type
+  const settings = dbGet('SELECT * FROM meter_type_settings WHERE meter_type = ?', [meter.meter_type]) || {};
+
   // Build list of meter IDs to include (this meter + any it replaces)
   const meterChain = [parseInt(meter_id)];
   let currentMeterId = meter.replaces_meter_id;
@@ -419,9 +454,9 @@ app.get('/api/projection/:meter_id', requireAuth, (req, res) => {
   let projectedYearlyKwh = null;
   let conversionFactor = null;
 
-  if (meter.meter_type === 'gas' && meter.brennwert && meter.zustandszahl) {
+  if (meter.meter_type === 'gas' && settings.brennwert && settings.zustandszahl) {
     // Formula: kWh = m³ × Brennwert × Zustandszahl
-    conversionFactor = meter.brennwert * meter.zustandszahl;
+    conversionFactor = settings.brennwert * settings.zustandszahl;
     consumptionKwh = consumption * conversionFactor;
     dailyAverageKwh = dailyAverage * conversionFactor;
     projectedYearlyKwh = projectedYearlyConsumption * conversionFactor;
@@ -432,17 +467,17 @@ app.get('/api/projection/:meter_id', requireAuth, (req, res) => {
   let projectedYearlyCost = null;
   let projectedYearlyTotal = null;
 
-  if (meter.price_per_unit) {
+  if (settings.price_per_unit) {
     // For gas with kWh conversion, use kWh values; otherwise use raw consumption
     const consumptionForCost = (meter.meter_type === 'gas' && consumptionKwh) ? consumptionKwh : consumption;
     const projectedForCost = (meter.meter_type === 'gas' && projectedYearlyKwh) ? projectedYearlyKwh : projectedYearlyConsumption;
 
-    consumptionCost = consumptionForCost * meter.price_per_unit;
-    projectedYearlyCost = projectedForCost * meter.price_per_unit;
+    consumptionCost = consumptionForCost * settings.price_per_unit;
+    projectedYearlyCost = projectedForCost * settings.price_per_unit;
 
     // Add base price if set
-    if (meter.base_price_per_year) {
-      projectedYearlyTotal = projectedYearlyCost + meter.base_price_per_year;
+    if (settings.base_price_per_year) {
+      projectedYearlyTotal = projectedYearlyCost + settings.base_price_per_year;
     }
   }
 
@@ -467,11 +502,11 @@ app.get('/api/projection/:meter_id', requireAuth, (req, res) => {
     meter_name: meter.meter_name,
     meter_type: meter.meter_type,
     unit: meter.unit,
-    price_per_unit: meter.price_per_unit,
-    base_price_per_year: meter.base_price_per_year,
+    price_per_unit: settings.price_per_unit,
+    base_price_per_year: settings.base_price_per_year,
     previous_year_consumption: meter.previous_year_consumption,
-    brennwert: meter.brennwert,
-    zustandszahl: meter.zustandszahl,
+    brennwert: settings.brennwert,
+    zustandszahl: settings.zustandszahl,
     conversion_factor: conversionFactor ? conversionFactor.toFixed(4) : null,
     currentYear,
     firstReading: {
