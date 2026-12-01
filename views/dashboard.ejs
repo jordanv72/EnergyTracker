@@ -160,6 +160,11 @@
                 <% meters.forEach(m => { %>
                   <option value="<%= m.id %>"><%= m.meter_name %><%= m.meter_number ? ' (' + m.meter_number + ')' : '' %></option>
                 <% }); %>
+                <% if (archivedMeters && archivedMeters.length > 0) { %>
+                  <% archivedMeters.forEach(m => { %>
+                    <option value="<%= m.id %>"><%= m.meter_name %><%= m.meter_number ? ' (' + m.meter_number + ')' : '' %> (Archived)</option>
+                  <% }); %>
+                <% } %>
               </select>
               <small style="color: #666; font-size: 12px;">Select if this meter replaced an old one</small>
             </div>

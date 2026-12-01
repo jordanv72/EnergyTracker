@@ -55,8 +55,12 @@
     function loadOverview() {
       fetch('/api/meters')
         .then(res => res.json())
-        .then(meters => {
-          const promises = meters.map(meter =>
+        .then(allMeters => {
+          // Filter out replaced meters (meters that another meter replaces)
+          const replacedMeterIds = new Set(allMeters.filter(m => m.replaces_meter_id).map(m => m.replaces_meter_id));
+          const activeMeters = allMeters.filter(m => !replacedMeterIds.has(m.id));
+
+          const promises = activeMeters.map(meter =>
             fetch(`/api/projection/${meter.id}`)
               .then(res => res.json())
               .catch(err => ({ success: false, meter_id: meter.id, meter_name: meter.meter_name }))
