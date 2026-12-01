@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Yearly Overview - Energy Tracker</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="dashboard">
+    <header>
+      <div class="container">
+        <h1>Yearly Overview</h1>
+        <div class="user-info">
+          <span>Welcome, <%= username %></span>
+          <% if (isAdmin) { %>
+            <a href="/admin" class="btn btn-secondary">Admin Panel</a>
+          <% } %>
+          <a href="/dashboard" class="btn btn-secondary">Dashboard</a>
+          <a href="/logout" class="btn btn-secondary">Logout</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="section">
+        <h2>Consumption Overview - Current Year vs Previous Year</h2>
+
+        <div id="overview-table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Meter</th>
+                <th>Type</th>
+                <th>Previous Year</th>
+                <th>Current Year (Projected)</th>
+                <th>Change</th>
+                <th>% Change</th>
+                <th>Projected Cost</th>
+              </tr>
+            </thead>
+            <tbody id="overview-tbody">
+              <tr>
+                <td colspan="7" class="no-data">Loading...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Load overview data for all meters
+    function loadOverview() {
+      fetch('/api/meters')
+        .then(res => res.json())
+        .then(meters => {
+          const promises = meters.map(meter =>
+            fetch(`/api/projection/${meter.id}`)
+              .then(res => res.json())
+              .catch(err => ({ success: false, meter_id: meter.id, meter_name: meter.meter_name }))
+          );
+
+          return Promise.all(promises);
+        })
+        .then(projections => {
+          const tbody = document.getElementById('overview-tbody');
+
+          if (projections.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="no-data">No meters found</td></tr>';
+            return;
+          }
+
+          tbody.innerHTML = projections.map(data => {
+            if (!data.success) {
+              return `
+                <tr>
+                  <td><strong>${data.meter_name || 'Unknown'}</strong></td>
+                  <td colspan="6" style="color: #999;">Not enough data for projection</td>
+                </tr>
+              `;
+            }
+
+            const isGas = data.meter_type === 'gas';
+            const hasConversion = isGas && data.consumptionKwh;
+            const unit = data.unit;
+
+            // Format current year value
+            const currentYearValue = hasConversion
+              ? `${data.projectedYearlyConsumption} ${unit} (${data.projectedYearlyKwh} kWh)`
+              : `${data.projectedYearlyConsumption} ${unit}`;
+
+            // Format previous year value
+            let previousYearValue = '-';
+            let changeValue = '-';
+            let changePercent = '-';
+            let changeColor = '';
+
+            if (data.previous_year_consumption) {
+              previousYearValue = hasConversion && data.previousYearM3
+                ? `${data.previousYearM3} ${unit} (${data.previous_year_consumption} kWh)`
+                : `${data.previous_year_consumption} ${hasConversion ? 'kWh' : unit}`;
+
+              if (data.yearOverYearChange !== null) {
+                const changeSign = data.yearOverYearChange > 0 ? '+' : '';
+                changeValue = `${changeSign}${data.yearOverYearChange} ${hasConversion ? 'kWh' : unit}`;
+                changePercent = `${data.yearOverYearPercentage > 0 ? '+' : ''}${data.yearOverYearPercentage}%`;
+                changeColor = data.yearOverYearChange > 0 ? 'color: #856404;' : 'color: #0c5460;';
+              }
+            }
+
+            // Format cost
+            const costValue = data.projectedYearlyTotal
+              ? `€${data.projectedYearlyTotal}`
+              : (data.projectedYearlyCost ? `€${data.projectedYearlyCost}` : '-');
+
+            return `
+              <tr>
+                <td><strong>${data.meter_name}</strong></td>
+                <td><span class="badge badge-${data.meter_type}">${data.meter_type}</span></td>
+                <td>${previousYearValue}</td>
+                <td>${currentYearValue}</td>
+                <td style="${changeColor}">${changeValue}</td>
+                <td style="${changeColor}">${changePercent}</td>
+                <td><strong>${costValue}</strong></td>
+              </tr>
+            `;
+          }).join('');
+        })
+        .catch(err => {
+          console.error('Error loading overview:', err);
+          document.getElementById('overview-tbody').innerHTML =
+            '<tr><td colspan="7" class="no-data" style="color: #dc3545;">Error loading overview</td></tr>';
+        });
+    }
+
+    // Load on page load
+    loadOverview();
+  </script>
+</body>
+</html>

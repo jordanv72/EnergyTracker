@@ -158,6 +158,21 @@ app.get('/dashboard', requireAuth, (req, res) => {
 
   res.render('dashboard', {
     username: req.session.username,
+    isAdmin: req.session.isAdmin,
+    meters,
+    readings
+  });
+});
+
+app.get('/overview', requireAuth, (req, res) => {
+  res.render('overview', {
+    username: req.session.username,
+    isAdmin: req.session.isAdmin
+  });
+});
+
+  res.render('dashboard', {
+    username: req.session.username,
     isAdmin: req.session.isAdmin || false,
     meters,
     readings
