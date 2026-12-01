@@ -35,14 +35,20 @@ initSQL().then(SQL => {
       meter_name TEXT NOT NULL,
       meter_number TEXT UNIQUE,
       unit TEXT NOT NULL,
-      brennwert REAL DEFAULT NULL,
-      zustandszahl REAL DEFAULT NULL,
-      price_per_unit REAL DEFAULT NULL,
-      base_price_per_year REAL DEFAULT NULL,
       previous_year_consumption REAL DEFAULT NULL,
       replaces_meter_id INTEGER DEFAULT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (replaces_meter_id) REFERENCES meters(id) ON DELETE SET NULL
+    )
+  `);
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS meter_type_settings (
+      meter_type TEXT PRIMARY KEY,
+      brennwert REAL DEFAULT NULL,
+      zustandszahl REAL DEFAULT NULL,
+      price_per_unit REAL DEFAULT NULL,
+      base_price_per_year REAL DEFAULT NULL
     )
   `);
 
@@ -60,6 +66,10 @@ initSQL().then(SQL => {
 
   db.run(`CREATE INDEX IF NOT EXISTS idx_readings_meter ON meter_readings(meter_id)`);
   db.run(`CREATE INDEX IF NOT EXISTS idx_readings_date ON meter_readings(reading_date)`);
+
+  // Initialize meter type settings
+  db.run('INSERT OR IGNORE INTO meter_type_settings (meter_type) VALUES (?)', ['gas']);
+  db.run('INSERT OR IGNORE INTO meter_type_settings (meter_type) VALUES (?)', ['electricity']);
 
   // Create a default admin user (password: admin123)
   const hashedPassword = bcrypt.hashSync('admin123', 10);
